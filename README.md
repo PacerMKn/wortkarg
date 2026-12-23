@@ -8,7 +8,8 @@ Partyspiel zum Begrifferaten für 2 bis 4 Teams. Drei Runden mit denselben Begri
 | --- | --- |
 | Erklärt gerade | Begriff, Uhr, Richtig / Weiter, Pause |
 | Rät im selben Team | Uhr, Punkte, Zahl der Treffer (nicht den Begriff) |
-| Andere Teams | aktueller Begriff, bisherige Begriffe des Zugs, Uhr, Punkte |
+| Andere Teams | bereits erratene Begriffe des Zugs, Uhr, Punkte (nicht den aktuellen Begriff) |
+| Nach dem Zug | alle sehen die erratenen Begriffe, die offenen nur, wer erklärt hat |
 
 Das Verstecken des Begriffs ist eine Frage der Anzeige: Wer die Datenbank ausliest, kann schummeln.
 

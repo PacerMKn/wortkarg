@@ -240,7 +240,7 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
     const left = `<p>Noch ${g.pile.length} ${g.pile.length === 1 ? 'Begriff' : 'Begriffe'} im Stapel</p>`;
     if (g.by === uid) return frame(g, `${roundLine(g)}<h2 class="big">Du bist dran</h2><p>${r.rule}</p>${left}`, btn('go', 'Los, Zeit läuft', 'dark huge'));
     if (mine) return frame(g, `${roundLine(g)}<h2 class="big">Gleich raten!</h2><p>${nameOf(g.by)} erklärt für dein Team.</p>${left}`, btn('go', `Für ${nameOf(g.by)} einspringen`, 'plain'));
-    return frame(g, `${roundLine(g)}<h2 class="big">${teamName(g.team)} ist dran</h2><p>${nameOf(g.by)} erklärt gleich. Du siehst dann, was geraten werden soll.</p>${left}`);
+    return frame(g, `${roundLine(g)}<h2 class="big">${teamName(g.team)} ist dran</h2><p>${nameOf(g.by)} erklärt gleich. Du siehst dann, was schon erraten wurde.</p>${left}`);
   }
 
   function turn(g) {
@@ -253,21 +253,21 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
       return frame(g, `${clock}${word(cur)}`, `<div class="row">${canSkip ? btn('skip', g.round > 1 ? 'Falsch / weiter' : 'Weiter', 'light huge', d) : ''}${btn('ok', 'Richtig', 'dark huge grow', d)}</div>${btn('pause', 'Pause', 'plain small')}`);
     }
     if (me().team === g.team) return frame(g, `${roundLine(g)}${clock}<h2 class="big">${g.left ? 'Pause' : 'Rate laut mit!'}</h2><p>${nameOf(g.by)} erklärt. ${hits.length ? `Schon ${hits.length} erraten.` : ''}</p>`);
-    return frame(g, `<p class="round"><b>${teamName(g.team)} rät, ${nameOf(g.by)} erklärt</b></p>${clock}${g.left ? '<h2 class="big">Pause</h2>' : word(cur)}
-      ${g.log.length ? `<ul class="log">${[...g.log].reverse().map((l) => `<li class="${l.ok ? 'ok' : 'no'}">${esc(g.words[l.i])}</li>`).join('')}</ul>` : ''}`, '', 'watch');
+    // Der aktuelle und übersprungene Begriffe bleiben geheim: Sie kommen in späteren Zügen wieder dran.
+    return frame(g, `${roundLine(g)}${clock}<h2 class="big">${g.left ? 'Pause' : `${teamName(g.team)} rät`}</h2><p>${nameOf(g.by)} erklärt. ${hits.length ? 'Schon erraten:' : 'Noch nichts erraten.'}</p>
+      ${hits.length ? `<ul class="log">${[...hits].reverse().map((l) => `<li class="ok">${esc(g.words[l.i])}</li>`).join('')}</ul>` : ''}`);
   }
 
   function review(g) {
     const mine = me().team === g.team; const by = g.by === uid; const hits = g.log.filter((l) => l.ok).length;
-    const canEdit = by || (mine && !room.players[g.by]?.on);
-    const rows = g.log.map((l, k) => {
-      // Offene Begriffe kommen wieder: Das ratende Team soll sie nicht lesen.
-      const hidden = mine && !canEdit && !l.ok;
-      const txt = hidden ? 'Bleibt im Stapel' : esc(g.words[l.i]);
-      return `<li class="${l.ok ? 'ok' : 'no'}">${canEdit ? `<button data-act="toggle" data-k="${k}" aria-pressed="${l.ok}"><span>${txt}</span><b>${l.ok ? 'erraten' : 'offen'}</b></button>` : txt}</li>`;
-    }).join('');
-    return frame(g, `${roundLine(g)}<h2 class="big">${hits} ${hits === 1 ? 'Punkt' : 'Punkte'} für ${teamName(g.team)}</h2>${canEdit ? '<p>Vertippt? Tippe auf einen Begriff, um ihn zu ändern.</p>' : ''}<ul class="log edit">${rows}</ul>`,
-      canEdit ? btn('confirm', 'Stimmt so', 'dark huge') : `<p>${nameOf(g.by)} prüft das Ergebnis.</p>${mine ? btn('confirm', `Für ${nameOf(g.by)} bestätigen`, 'plain small') : ''}`);
+    // Offene Begriffe sieht nur, wer erklärt hat. Alle anderen sehen die erratenen.
+    const open = g.log.length - hits;
+    const rows = g.log.map((l, k) => (by
+      ? `<li class="${l.ok ? 'ok' : 'no'}"><button data-act="toggle" data-k="${k}" aria-pressed="${l.ok}"><span>${esc(g.words[l.i])}</span><b>${l.ok ? 'erraten' : 'offen'}</b></button></li>`
+      : l.ok ? `<li class="ok">${esc(g.words[l.i])}</li>` : '')).join('')
+      + (!by && open ? `<li class="no">${open === 1 ? 'Ein Begriff bleibt' : `${open} Begriffe bleiben`} offen</li>` : '');
+    return frame(g, `${roundLine(g)}<h2 class="big">${hits} ${hits === 1 ? 'Punkt' : 'Punkte'} für ${teamName(g.team)}</h2>${by ? '<p>Vertippt? Tippe auf einen Begriff, um ihn zu ändern.</p>' : ''}<ul class="log edit">${rows}</ul>`,
+      by ? btn('confirm', 'Stimmt so', 'dark huge') : `<p>${nameOf(g.by)} prüft das Ergebnis.</p>${mine ? btn('confirm', `Für ${nameOf(g.by)} bestätigen`, 'plain small') : ''}`);
   }
 
   function round(g) {

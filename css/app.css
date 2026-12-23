@@ -98,7 +98,6 @@ html, body { margin: 0; height: 100%; background: var(--pink); }
 .word { background: #fff; width: 100%; padding: 34px 18px; border-radius: 40px; font-size: clamp(46px, 14vw, 72px); line-height: .98; letter-spacing: -.015em; position: relative; margin-bottom: 26px; hyphens: auto; overflow-wrap: break-word; text-wrap: balance; }
 .word::after { content: ""; position: absolute; left: 50%; bottom: -21px; width: 40px; height: 24px; background: #fff; clip-path: polygon(0 0, 100% 0, 10% 100%); }
 .word.s { font-size: clamp(36px, 10.4vw, 58px); } .word.xs { font-size: clamp(27px, 7.8vw, 46px); }
-.watch .clock { font-size: 46px; }
 .log { list-style: none; padding: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .log li { margin: 0; background: #ffffff8c; border-radius: 16px; padding: 5px 13px; font-weight: 700; font-size: 17px; }
 .log li.ok { background: var(--ink); color: #fff; } .log li.no { font-weight: 500; }
