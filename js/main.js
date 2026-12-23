@@ -28,7 +28,10 @@ async function boot() {
     createApp(root, net, { store: localStore(), code: code.length === 4 ? code : '', share, qr });
   } catch (e) {
     console.warn(e);
-    say('<p class="lead">Keine Verbindung. Wortkarg braucht Internet, damit alle Handys zusammen spielen können.</p><button class="btn dark" id="again">Noch einmal versuchen</button>');
+    const c = String(e?.code || e?.message || 'unbekannt').replace(/[^\wäöüÄÖÜß/ .:-]/g, '').slice(0, 160);
+    const setup = /operation-not-allowed|admin-restricted|configuration-not-found/.test(c);
+    say(`<p class="lead">${setup ? 'Die anonyme Anmeldung ist in Firebase noch nicht eingeschaltet.' : 'Keine Verbindung. Wortkarg braucht Internet, damit alle Handys zusammen spielen können.'}</p><p class="tech">Technische Meldung: ${c}</p>`
+      + '<button class="btn dark" id="again">Noch einmal versuchen</button>');
     document.getElementById('again').onclick = () => location.reload();
   }
 }
