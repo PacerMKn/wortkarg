@@ -12,7 +12,7 @@ export const ROUNDS = [
 export const DEFAULTS = { teams: 2, sec: 30, count: 30, skip1: false, lists: 'personen,film,orte' };
 
 // Firebase lässt leere Listen weg; hier wird alles wieder vollständig.
-export const norm = (g) => (g ? { pile: [], log: [], counts: {}, left: 0, ends: 0, ...g } : null);
+export const norm = (g) => (g ? { pile: [], log: [], counts: {}, hands: {}, out: {}, left: 0, ends: 0, ...g } : null);
 
 export const members = (players, team) => Object.entries(players || {})
   .filter(([, p]) => p && p.name && p.team === team)
@@ -28,25 +28,62 @@ function nextUp(g, from, players) {
   return { team: from % g.teams, by: '' };
 }
 
+// Kartenauswahl: Jede Person bekommt 1/n der Karten plus 2 und legt 2 davon weg.
+export const DROP = 2;
+export function deal(count, ids) {
+  const hands = Object.fromEntries(ids.map((id) => [id, []]));
+  for (let i = 0; i < count; i++) hands[ids[i % ids.length]].push(i);
+  return hands;
+}
+export const waiting = (g) => Object.keys(g.hands).filter((id) => !g.out[id]);
+
 export const total = (g, t) => g.pts[t].reduce((a, b) => a + b, 0) + (['turn', 'review'].includes(g.phase) && g.team === t ? g.log.filter((l) => l.ok).length : 0);
 
 export function reduce(game, a, { players, now, rnd = Math.random }) {
   const g = game && structuredClone(norm(game));
+  if (a.type === 'option') {
+    if (g && g.phase !== 'lobby') return null;
+    return { n: (g && g.n) || 0, phase: 'lobby', pick: !!a.pick };
+  }
   if (a.type === 'start') {
     if (g && !['lobby', 'over'].includes(g.phase)) return null;
     const { teams, sec, skip1 } = a.set;
     const n = {
       n: ((g && g.n) || 0) + 1, phase: 'ready', round: 1, words: a.words, pile: shuffle(a.words.map((_, i) => i), rnd),
-      log: [], counts: {}, pts: Array.from({ length: teams }, () => [0, 0, 0]), teams, sec, skip1, ends: 0, left: 0,
+      log: [], counts: {}, pts: Array.from({ length: teams }, () => [0, 0, 0]), teams, sec, skip1, ends: 0, left: 0, pick: !!(g && g.pick),
     };
+    if (n.pick) {
+      const ids = shuffle(Object.keys(players).filter((id) => players[id].name && players[id].team < teams), rnd);
+      return { ...n, phase: 'draft', team: 0, by: '', pile: [], hands: deal(a.words.length, ids), out: {} };
+    }
     return { ...n, ...nextUp(n, Math.floor(rnd() * teams), players) };
   }
   if (!g) return null;
-  if (a.type === 'abort') return { n: g.n + 1, phase: 'lobby' };
+  if (a.type === 'abort') return { n: g.n + 1, phase: 'lobby', pick: !!g.pick };
   if (a.n !== g.n) return null;
 
   const step = (phase) => { g.phase = phase; g.n += 1; return g; };
+  const finishDraft = () => {
+    if (waiting(g).length) return g;
+    const gone = new Set(Object.values(g.out).flat());
+    g.words = g.words.filter((_, i) => !gone.has(i));
+    g.pile = shuffle(g.words.map((_, i) => i), rnd);
+    delete g.hands; delete g.out;
+    Object.assign(g, nextUp(g, Math.floor(rnd() * g.teams), players));
+    return step('ready');
+  };
   switch (a.type) {
+    case 'drop': {
+      const hand = g.hands[a.uid];
+      if (g.phase !== 'draft' || !hand || g.out[a.uid]) return null;
+      if (new Set(a.out).size !== DROP || !a.out.every((i) => hand.includes(i))) return null;
+      g.out[a.uid] = a.out;
+      return finishDraft();
+    }
+    case 'force': // Wer noch nicht gewählt hat, legt zufällig zwei Karten weg.
+      if (g.phase !== 'draft') return null;
+      for (const id of waiting(g)) g.out[id] = shuffle(g.hands[id], rnd).slice(0, DROP);
+      return finishDraft();
     case 'go':
       if (g.phase !== 'ready' || !players[a.uid] || players[a.uid].team !== g.team) return null;
       g.by = a.uid; g.log = []; g.left = 0; g.ends = now + g.sec * 1000;

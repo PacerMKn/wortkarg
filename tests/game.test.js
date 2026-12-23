@@ -52,5 +52,28 @@ for (let run = 0; run < 400; run++) {
   assert.ok(Math.max(...by) - Math.min(...by) <= 1, 'Alle erklären gleich oft');
   games++;
 }
+// Kartenauswahl
+for (let m = 4; m <= 9; m++) {
+  const players = P(Array.from({ length: m }, (_, i) => i % 2));
+  const c = { players, now: 1 }; const words = pool(['film']).slice(0, 30 + 2 * m);
+  const act = (g, a) => reduce(g && JSON.parse(JSON.stringify(g)), a, c);
+  const g0 = act(act(null, { type: 'option', pick: true }), { type: 'start', words, set: { teams: 2, sec: 30, skip1: false } });
+  assert.equal(g0.phase, 'draft');
+  const sizes = Object.values(g0.hands).map((h) => h.length);
+  assert.equal(sizes.length, m); assert.equal(sizes.reduce((a, b) => a + b), 30 + 2 * m);
+  assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1 && Math.min(...sizes) === Math.floor(30 / m) + 2);
+  assert.equal(new Set(Object.values(g0.hands).flat()).size, words.length, 'Karte doppelt verteilt');
+  let g = g0; const gone = [];
+  for (const [id, h] of Object.entries(g0.hands)) {
+    assert.equal(act(g, { type: 'drop', n: g.n, uid: id, out: [h[0]] }), null);
+    assert.equal(act(g, { type: 'drop', n: g.n, uid: id, out: [h[0], h[0]] }), null);
+    gone.push(words[h[0]], words[h[2]]);
+    g = act(g, { type: 'drop', n: g.n, uid: id, out: [h[0], h[2]] });
+  }
+  assert.equal(g.phase, 'ready'); assert.equal(g.words.length, 30); assert.equal(g.pile.length, 30);
+  assert.ok(!g.words.some((w) => gone.includes(w))); assert.ok(g.by);
+  const f = act(g0, { type: 'force', n: g0.n }); assert.equal(f.phase, 'ready'); assert.equal(f.words.length, 30);
+  assert.equal(act(g, { type: 'abort' }).pick, true);
+}
 console.log(`ok: ${games} komplette Spiele, ${LISTS.length} Listen, ${LISTS.reduce((a, l) => a + l.words.length, 0)} Begriffe`);
 LISTS.forEach((l) => console.log(l.id, l.words.length));

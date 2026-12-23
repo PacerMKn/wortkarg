@@ -33,7 +33,7 @@ const start=(saved)=>{
     const b=document.createElement('button');b.textContent=n;b.role='tab';b.onclick=()=>show(i);tabs.append(b);
     createApp(el,hub.net('u'+i),{store:memoryStore({name:n,room:code}),preview:true});
   });
-  hub.net('x').watch(code,'x',r=>{const g=r?.game,on=g&&['ready','turn','review','round'].includes(g.phase)?g.by:(r?.host);[...tabs.children].forEach((b,k)=>b.classList.toggle('due','u'+k===on))},()=>{});
+  hub.net('x').watch(code,'x',r=>{const g=r?.game,on=g&&['ready','turn','review','round'].includes(g.phase)?g.by:(r?.host);[...tabs.children].forEach((b,k)=>b.classList.toggle('due',g?.phase==='draft'?!(g.out||{})['u'+k]:'u'+k===on))},()=>{});
   show(0);
   window.claude?.hot?.snapshot?.(()=>({rooms:hub.rooms}));
 };

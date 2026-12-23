@@ -13,6 +13,10 @@ Partyspiel zum Begrifferaten für 2 bis 4 Teams. Drei Runden mit denselben Begri
 
 Das Verstecken des Begriffs ist eine Frage der Anzeige: Wer die Datenbank ausliest, kann schummeln.
 
+## Kartenauswahl (optional)
+
+Bei n Personen bekommt jede 1/n der Karten plus zwei. Jede legt zwei davon weg, der Rest bildet den Stapel in der eingestellten Größe. Die Option liegt im Spielstand (`game.pick`), daher sind keine neuen Datenbankregeln nötig.
+
 ## Einrichten
 
 1. Auf <https://console.firebase.google.com> ein eigenes Projekt anlegen (Spark-Tarif reicht), getrennt von LernBlatt.

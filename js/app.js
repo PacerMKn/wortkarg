@@ -1,6 +1,6 @@
 // Bildschirme und Bedienung. createApp hängt eine App in ein Element, dadurch
 // können in der Vorschau mehrere "Handys" nebeneinander laufen.
-import { TEAMS, ROUNDS, DEFAULTS, norm, members, reduce, total, winners, newCode } from './game.js';
+import { TEAMS, ROUNDS, DEFAULTS, norm, members, reduce, total, winners, waiting, DROP, newCode } from './game.js';
 import { LISTS, draw, pool } from './lists.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,7 +11,7 @@ const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} un
 export function createApp(root, net, { store = memoryStore(), code: linkCode = '', share = null, qr = null, preview = false } = {}) {
   let room = null; let code = ''; let unwatch = null; let online = true; let error = ''; let menu = false; let busy = false;
   let joinCode = linkCode; let lastTap = 0; let lastBeep = 0; let timeSent = -1; let drawnTurn = '';
-  let audio = null; let wake = null;
+  let audio = null; let wake = null; let drops = []; let dropsFor = -1;
   const uid = net.uid;
   const me = () => room?.players?.[uid];
   const G = () => (room ? norm(room.game) : null);
@@ -51,7 +51,7 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
     const set = { ...DEFAULTS, ...(store.get('set') || {}) };
     for (let k = 0; k < 6; k++) {
       const c = newCode(); const at = net.now();
-      if (await net.create(c, { at, host: uid, set, players: { [uid]: { name, team: 0, at, on: true } } })) { enter(c); return; }
+      if (await net.create(c, { at, host: uid, set, game: { n: 0, phase: 'lobby', pick: !!store.get('pick') }, players: { [uid]: { name, team: 0, at, on: true } } })) { enter(c); return; }
     }
     throw new Error('Kein freier Code');
   }
@@ -79,7 +79,9 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
     const s = settings(); const ids = s.lists.split(',').filter(Boolean);
     const all = pool(ids); let seen = store.get('seen') || [];
     if (all.filter((w) => !seen.includes(w)).length < s.count) seen = seen.filter((w) => !all.includes(w));
-    const words = draw(ids, s.count, seen);
+    // Mit Kartenauswahl: pro Person zwei Karten mehr, die danach wieder herausfliegen.
+    const people = Object.values(room.players).filter((p) => p.name && p.team < s.teams).length;
+    const words = draw(ids, s.count + (G()?.pick ? DROP * people : 0), seen);
     store.set('seen', [...new Set([...seen, ...words])]);
     return send({ type: 'start', words, set: { teams: s.teams, sec: s.sec, skip1: s.skip1 } });
   }
@@ -96,6 +98,14 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
     kick: (d) => net.set(code, `players/${d.id}`, null),
     teams: (d) => change({ teams: +d.v }), sec: (d) => change({ sec: +d.v }), count: (d) => change({ count: +d.v }),
     skip1: () => change({ skip1: !settings().skip1 }),
+    pick: () => { const pick = !G()?.pick; store.set('pick', pick); return send({ type: 'option', pick }); },
+    drop: (d) => {
+      const i = +d.i;
+      drops = drops.includes(i) ? drops.filter((x) => x !== i) : [...drops, i].slice(-DROP);
+      render();
+    },
+    dropdone: () => send({ type: 'drop', n: G().n, uid, out: drops }),
+    force: () => send({ type: 'force', n: G().n }),
     list: (d) => {
       const cur = settings().lists.split(',').filter(Boolean);
       const next = cur.includes(d.v) ? cur.filter((x) => x !== d.v) : [...cur, d.v];
@@ -221,8 +231,9 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
         <h3>Begriffe im Spiel</h3>${seg('count', [20, 30, 40, 50], s.count)}
         <h3>Sekunden pro Zug</h3>${seg('sec', [30, 45, 60], s.sec)}
         <button class="check" data-act="skip1" role="switch" aria-checked="${s.skip1}"><span>Überspringen auch in Runde 1 erlauben</span><i></i></button>
+        <button class="check" data-act="pick" role="switch" aria-checked="${!!G()?.pick}"><span>Kartenauswahl vor dem Start<small>Alle sehen vorab einen Teil der Karten und legen je zwei weg.</small></span><i></i></button>
       </section>`
-    : `<section class="set"><h3>Gespielt wird mit</h3><p>${LISTS.filter((l) => ids.includes(l.id)).map((l) => l.name).join(', ') || 'noch keiner Liste'}</p><p>${Math.min(s.count, avail) || s.count} Begriffe, ${s.sec} Sekunden pro Zug</p></section>`}
+    : `<section class="set"><h3>Gespielt wird mit</h3><p>${LISTS.filter((l) => ids.includes(l.id)).map((l) => l.name).join(', ') || 'noch keiner Liste'}</p><p>${Math.min(s.count, avail) || s.count} Begriffe, ${s.sec} Sekunden pro Zug${G()?.pick ? ', mit Kartenauswahl vor dem Start' : ''}</p></section>`}
     </div><footer>${host ? `${need ? `<p>${need}</p>` : ''}${btn('start', 'Spiel starten', 'dark', need ? 'disabled' : '')}`
     : hostGone ? `<p>${nameOf(room.host)} ist gerade nicht verbunden.</p>${btn('host', 'Spielleitung übernehmen', 'dark')}`
       : `<p>${nameOf(room.host)} startet das Spiel, sobald alle da sind.</p>`}</footer></main>`;
@@ -234,6 +245,23 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
   const wordSize = (w) => { const long = Math.max(...w.split(/[\s-]/).map((x) => x.length)); return long > 15 || w.length > 34 ? 'xs' : long > 11 || w.length > 20 ? 's' : ''; };
   const word = (w) => `<p class="word r${G().round} ${wordSize(w)}" lang="de">${esc(w)}</p>`;
   const frame = (g, body, foot = '', cls = '') => `<main class="screen play t${g.team} ${cls}">${g.phase === 'turn' ? `<div class="flood" style="transform:scaleY(${Math.min(1, leftMs(g) / (g.sec * 1000))})"></div>` : ''}${head(g)}<div class="scroll mid">${err()}${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</main>`;
+
+  function draft(g) {
+    if (dropsFor !== g.n) { dropsFor = g.n; drops = []; }
+    const hand = g.hands[uid]; const open = waiting(g);
+    const top = '<header class="bar"><h2>Kartenauswahl</h2><button class="more" data-act="menu" aria-label="Menü">⋯</button></header>';
+    if (hand && !g.out[uid]) {
+      const left = DROP - drops.length;
+      return `<main class="screen draft"><div class="scroll">${top}${err()}
+        <p>Das sind deine ${hand.length} Karten. Wähle zwei aus, die <b>nicht</b> mitspielen. Merk dir den Rest, aber verrate nichts.</p>
+        <div class="hand">${hand.map((i) => `<button data-act="drop" data-i="${i}" aria-pressed="${drops.includes(i)}"><span>${esc(g.words[i])}</span>${drops.includes(i) ? '<b>raus</b>' : ''}</button>`).join('')}</div>
+        </div><footer>${btn('dropdone', left ? `Noch ${left} auswählen` : 'Diese zwei weglegen', 'dark', left ? 'disabled' : '')}</footer></main>`;
+    }
+    return `<main class="screen draft"><div class="scroll">${top}${err()}
+      <h2 class="big">${hand ? 'Fertig!' : 'Gleich geht’s los'}</h2>
+      <p>${open.length === 1 ? `${nameOf(open[0])} wählt noch aus.` : `Es wählen noch aus: ${list(open.map(nameOf))}.`}</p>
+      </div>${isHost() ? `<footer>${btn('force', 'Nicht länger warten', 'light')}<p>Wer noch nicht fertig ist, legt dann zwei zufällige Karten weg.</p></footer>` : ''}</main>`;
+  }
 
   function ready(g) {
     const mine = me().team === g.team; const r = ROUNDS[g.round - 1];
@@ -295,7 +323,7 @@ export function createApp(root, net, { store = memoryStore(), code: linkCode = '
   function render() {
     const g = G(); let html;
     if (!room || !me()) html = home();
-    else if (!g || g.phase === 'lobby') { html = lobby(); menu = false; } else { html = { ready, turn, review, round, over }[g.phase](g); keepAwake(); }
+    else if (!g || g.phase === 'lobby') { html = lobby(); menu = false; } else { html = { draft, ready, turn, review, round, over }[g.phase](g); keepAwake(); }
     if (room && menu && g && g.phase !== 'lobby') html += sheet();
     if (room && !online) html += '<p class="offline" role="status">Verbindung wird wiederhergestellt …</p>';
     const key = `${code}:${g?.phase}:${g?.n}`;
