@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('at').val() < now - 86400000) && newData.child('host').val() === auth.uid) || (!newData.exists() && data.child('host').val() === auth.uid))",
+        ".validate": "$code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['at', 'host'])",
+        "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+        "host": {
+          ".write": "auth != null && newData.val() === auth.uid && data.parent().child('players').child(auth.uid).exists() && data.parent().child('players').child(data.val()).child('on').val() !== true",
+          ".validate": "newData.isString()"
+        },
+        "set": {
+          ".write": "auth != null && data.parent().child('host').val() === auth.uid",
+          "teams": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 4" },
+          "sec": { ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 180" },
+          "count": { ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 60" },
+          "skip1": { ".validate": "newData.isBoolean()" },
+          "lists": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "$other": { ".validate": false }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && data.parent().parent().child('at').exists() && ($uid === auth.uid || data.parent().parent().child('host').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['name', 'team', 'at'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+            "team": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+            "at": { ".validate": "newData.isNumber()" },
+            "on": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "game": {
+          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists()"
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
