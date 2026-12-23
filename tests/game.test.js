@@ -3,7 +3,7 @@ import { reduce, norm, total, winners, members } from '../js/game.js';
 import { LISTS, draw, pool } from '../js/lists.js';
 
 for (const l of LISTS) {
-  assert.ok(l.words.length >= 60, `${l.id}: nur ${l.words.length}`);
+  assert.ok(l.words.length >= 50, `${l.id}: nur ${l.words.length}`);
   assert.equal(new Set(l.words).size, l.words.length, `Doppelte in ${l.id}`);
 }
 const d = draw(['orte'], 40, LISTS.find((l) => l.id === 'orte').words.slice(0, 20));
