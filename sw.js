@@ -1,6 +1,6 @@
 // Service Worker: lädt immer zuerst die neueste Version aus dem Netz,
 // ohne Netz kommt die zuletzt gespeicherte Version. So läuft die App auch offline.
-const CACHE = 'wortkarg-v5';
+const CACHE = 'wortkarg-v6';
 const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
